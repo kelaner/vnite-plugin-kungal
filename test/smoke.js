@@ -28,6 +28,7 @@ const api = {
 plugin.activate(api).then(async () => {
   assert(registered, 'provider should be registered')
   assert.strictEqual(registered.id, 'kungal-catalog')
+  assert.strictEqual(registered.name, 'KunGal')
   assert.strictEqual(typeof registered.searchGames, 'function')
   assert.strictEqual(typeof registered.getGameMetadata, 'function')
   assert.strictEqual(typeof registered.getGameCovers, 'function')
@@ -78,6 +79,7 @@ plugin.activate(api).then(async () => {
       return { ok: true, json: async () => ({ id: '12345' }) }
     }
     if (u.includes('/catalog/works/12345?include')) {
+      assert(new URL(u).searchParams.get('include').split(',').includes('credits'))
       return {
         ok: true,
         json: async () => ({
@@ -95,6 +97,13 @@ plugin.activate(api).then(async () => {
             { id: 'r2', date: null, title: 'demo' }
           ],
           ratings: [{ source: 'vndb', score: 8.35, vote_count: 4321 }, { source: 'bangumi', score: 8.7, vote_count: 100 }],
+          credits: [
+            { role_key: 'creator', credits: [{ display_name: '作者甲' }, { display_name: '作者甲' }] },
+            { role_key: '作者', credits: [{ display_name: '作者甲' }] },
+            { role_key: 'illustration', credits: [{ display_name: '画师乙' }] },
+            { role_key: 'voice-actor', credits: [{ display_name: '声优丙' }] },
+            { role_key: 'composer', credits: [{ display_name: '作曲丁' }] }
+          ],
           tags: [{ id: 't1', display_name: '恋愛', is_sexual: false }, { id: 't2', display_name: '恋愛', is_sexual: false }],
           companies: [
             { id: 'c1', display_name: '枕', attribution_role: 'developer' },
@@ -124,6 +133,11 @@ plugin.activate(api).then(async () => {
     { label: 'vndb', url: 'https://vndb.org/v12345' }
   ])
   assert.strictEqual(meta.extra[0].key, 'rating_vndb')
+  assert.deepStrictEqual(meta.extra.slice(2), [
+    { key: '作者', value: ['作者甲'] },
+    { key: 'illustration', value: ['画师乙'] },
+    { key: 'voice', value: ['声优丙'] }
+  ])
   console.log('OK: getGameMetadata maps detail (KunGalgame first, dup source deduped)')
 
   // 6. covers

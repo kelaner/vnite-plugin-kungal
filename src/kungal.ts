@@ -225,7 +225,7 @@ async function resolveWorkId(api: IPluginAPI, identifier: ScraperIdentifier): Pr
 export function createKungalProvider(api: IPluginAPI): ScraperProvider {
   const provider: ScraperProvider = {
     id: PROVIDER_ID,
-    name: 'KunGalgame',
+    name: 'KunGal',
 
     async searchGames(gameName: string): Promise<GameList> {
       const { lang, nsfw } = await getConfig(api)
@@ -259,7 +259,7 @@ export function createKungalProvider(api: IPluginAPI): ScraperProvider {
       const { lang, nsfw } = await getConfig(api)
       const work = await fetchJson(
         api,
-        `/catalog/works/${workId}?include=intros,releases,ratings,tags,companies,links&nsfw=${nsfw}`
+        `/catalog/works/${workId}?include=intros,releases,ratings,tags,companies,links,credits&nsfw=${nsfw}`
       )
 
       const releases: any[] = Array.isArray(work?.releases) ? work.releases : []
@@ -316,6 +316,20 @@ export function createKungalProvider(api: IPluginAPI): ScraperProvider {
           key: `rating_${r.source}`,
           value: [`${r.score}${typeof r.vote_count === 'number' ? `（${r.vote_count} 票）` : ''}`]
         }))
+
+      const creditRoles: Record<string, string[]> = {
+        作者: ['creator', 'original-creator-original-work', '作者'],
+        illustration: ['illustration', 'illustrator'],
+        voice: ['voice-actor']
+      }
+      for (const [key, roles] of Object.entries(creditRoles)) {
+        const names = (Array.isArray(work?.credits) ? work.credits : [])
+          .filter((group: any) => roles.includes(group?.role_key))
+          .flatMap((group: any) => Array.isArray(group.credits) ? group.credits : [])
+          .map((credit: any) => typeof credit?.display_name === 'string' ? credit.display_name.trim() : '')
+          .filter(Boolean) as string[]
+        if (names.length) extra.push({ key, value: [...new Set(names)] })
+      }
 
       return {
         name: pickName(work, lang),

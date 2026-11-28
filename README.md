@@ -7,12 +7,14 @@
 | Vnite 接口 | 数据源端点 |
 |---|---|
 | 搜索游戏 | `GET /v2/catalog/search?object=work` |
-| 元数据（名称/简介/发行/厂商/标签/评分） | `GET /v2/catalog/works/{id}?include=intros,releases,ratings,tags,companies,links` |
+| 元数据（名称/简介/发行/厂商/标签/评分/人员） | `GET /v2/catalog/works/{id}?include=intros,releases,ratings,tags,companies,links,credits` |
 | 封面 | `GET /v2/catalog/works/{id}/covers`（竖版封面优先） |
 | 背景/截图 | `GET /v2/catalog/works/{id}/screenshots`（回落 banner） |
 
 - 名称按 `localized[locale] ?? display_name` 契约取值（首选语言可配置，默认简体中文、回退日文原名）
 - 简介同语言内优先人工翻译，机翻行仅作兜底
+- 提供目录中的作者、插画与声优信息，供 Vnite 的基本信息展示
+- 数据源名称为 KunGal，作品 ID 可在 Vnite 基本信息中显示并用于后续更新
 - 评分保持源原生刻度（VNDB 1-10 / Bangumi 0-10 / DLsite 0-5 / Erogamescape 0-100），写入 `extra`
 - 发行日期取最早 release 日期（月精度日期 `YYYY-MM-00` 自动归一为 `01`）
 
@@ -31,7 +33,7 @@ npm run build        # tsc 编译 -> dist/index.js
 npm run pack         # 打包 -> dist/kungal-catalog-<version>.vnpkg
 ```
 
-在 Vnite「插件」页导入生成的 `.vnpkg` 即可安装；启用后在刮削器数据源中选择 **KunGalgame（鲲 Galgame 目录）**。
+在 Vnite「插件」页导入生成的 `.vnpkg` 即可安装；启用后在刮削器数据源中选择 **KunGal**。
 
 ## 配置项
 
@@ -51,11 +53,6 @@ NextMoe Public API v2 对每把 key 限流：**60 次/分**、**50,000 次/日**
 3. **明确提示**：日配额用尽提示"今日配额已用尽，请明日再试"；分钟限流提示具体等待秒数
 
 批量刮削（批量添加、批量更新元数据）请求量大，触发限流属正常现象，稍后重试或分批操作即可。
-
-## 发布到 Vnite 插件市场
-
-1. 将本仓库推送到 GitHub，并给仓库打 **`vnite-plugin`** 标签（Vnite 内置的 GitHub Registry 通过该标签检索）
-2. 在 GitHub Release 中附上 `.vnpkg` 产物（版本更新依赖 Release 资产）
 
 ## 开发说明
 
