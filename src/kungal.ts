@@ -149,10 +149,13 @@ async function handleRateLimit(
  */
 function pickName(work: any, lang: string): string {
   const localized = work?.localized
-  if (lang === 'zh-Hans' && localized) {
-    const zh = localized['zh-Hans'] ?? localized['zh-Hant']
-    if (typeof zh === 'string' && zh) return zh
-    if (zh && typeof zh.value === 'string' && zh.value) return zh.value
+  if (localized) {
+    const candidates = lang === 'zh-Hans' ? ['zh-Hans', 'zh-Hant'] : [lang]
+    for (const locale of candidates) {
+      const value = localized[locale]
+      if (typeof value === 'string' && value) return value
+      if (value && typeof value.value === 'string' && value.value) return value.value
+    }
   }
   return work?.display_name ?? String(work?.id ?? '')
 }
@@ -171,6 +174,23 @@ function pickIntro(intros: any[], lang: string): string {
 function normalizeReleaseDate(date: string | null | undefined): string {
   if (!date) return ''
   return date.replace(/-00$/, '-01')
+}
+
+/** 作品级日期是目录对正式发售日的汇总；缺失时回退到最早的有效 release。 */
+function pickReleaseDate(work: any): string {
+  const workDate = normalizeReleaseDate(work?.release_date)
+  if (workDate) return workDate
+
+  const releases: any[] = Array.isArray(work?.releases) ? work.releases : []
+  const dated = releases
+    .filter((release) => {
+      if (!release?.date) return false
+      const kind = String(release.release_kind ?? '').toLowerCase()
+      return !['demo', 'trial', '体験版', '体験'].includes(kind)
+    })
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+
+  return normalizeReleaseDate(dated[0]?.date)
 }
 
 /** 把外部 id 识别为 (source, external_id) 反查对；不认识的格式返回 null */
@@ -237,7 +257,7 @@ export function createKungalProvider(api: IPluginAPI): ScraperProvider {
       return hits.map((h: any) => ({
         id: String(h.id),
         name: pickName(h, lang),
-        releaseDate: '',
+        releaseDate: normalizeReleaseDate(h.release_date),
         developers: ['']
       }))
     },
@@ -263,11 +283,7 @@ export function createKungalProvider(api: IPluginAPI): ScraperProvider {
       )
 
       const releases: any[] = Array.isArray(work?.releases) ? work.releases : []
-      const dated = releases
-        .filter((r) => r?.date)
-        .sort((a, b) => (a.date < b.date ? -1 : 1))
-      const releaseDate =
-        dated.length > 0 ? normalizeReleaseDate(dated[0].date) : normalizeReleaseDate(work?.release_date)
+      const releaseDate = pickReleaseDate(work)
 
       const companies: any[] = Array.isArray(work?.companies) ? work.companies : []
       const byRole = (roles: string[]) =>
@@ -355,8 +371,8 @@ export function createKungalProvider(api: IPluginAPI): ScraperProvider {
         .map((c) => c?.url)
         .filter(Boolean)
       const rest = items.map((c) => c?.url).filter(Boolean)
-      // 整体倒序：Vnite 取数组第一张保存，倒序后即优先采用原顺序的最后一张
-      return [...pinned, ...rest.filter((u) => !pinned.includes(u))].reverse()
+      // 置顶封面始终优先，其余封面倒序以匹配 Vnite 的首张保存行为。
+      return [...pinned, ...rest.filter((u) => !pinned.includes(u)).reverse()]
     },
 
     async getGameBackgrounds(identifier: ScraperIdentifier): Promise<string[]> {

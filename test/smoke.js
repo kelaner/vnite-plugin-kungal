@@ -58,7 +58,7 @@ plugin.activate(api).then(async () => {
           object: 'list',
           items: [
             { object: 'search_result', target_object: 'work', id: '12345', display_name: 'サクラノ刻',
-              latin: 'sakura no toki', localized: { 'zh-Hans': { value: '樱之刻', is_machine: false } }, sources: ['vndb'], content_rating: 'r18' },
+              latin: 'sakura no toki', localized: { 'zh-Hans': { value: '樱之刻', is_machine: false } }, sources: ['vndb'], content_rating: 'r18', release_date: '2023-02-00' },
             { object: 'search_result', target_object: 'character', id: '999', display_name: 'someone' }
           ]
         })
@@ -68,8 +68,18 @@ plugin.activate(api).then(async () => {
   }
   const list = await registered.searchGames('樱之刻')
   assert.strictEqual(list.length, 1, 'characters hit filtered out')
-  assert.deepStrictEqual(list[0], { id: '12345', name: '樱之刻', releaseDate: '', developers: [''] })
+  assert.deepStrictEqual(list[0], { id: '12345', name: '樱之刻', releaseDate: '2023-02-01', developers: [''] })
   console.log('OK: searchGames maps hits, filters non-work, picks zh-Hans name')
+
+  config.set('lang', 'ja')
+  global.fetch = async () => ({
+    ok: true,
+    json: async () => ({ items: [{ target_object: 'work', id: '12345', display_name: 'サクラノ刻', localized: { ja: { value: 'サクラノ刻（日本語）' } } }] })
+  })
+  const jaList = await registered.searchGames('サクラノ刻')
+  assert.strictEqual(jaList[0].name, 'サクラノ刻（日本語）')
+  config.set('lang', 'zh-Hans')
+  console.log('OK: configured language selects localized name')
 
   // 5. mock fetch: work detail
   global.fetch = async (url) => {
@@ -87,13 +97,14 @@ plugin.activate(api).then(async () => {
           display_name: 'サクラノ刻',
           localized: { 'zh-Hans': { value: '樱之刻', is_machine: false } },
           content_rating: 'r18',
-          release_date: '2023-02-24',
+          release_date: '2023-03-01',
           intros: [
             { lang: 'ja', value: '日本語の紹介。', is_machine: false, source: 'vndb' },
             { lang: 'zh-Hans', value: '这是中文简介。', is_machine: true, source: 'vndb' }
           ],
           releases: [
             { id: 'r1', date: '2023-02-24', title: 'サクラノ刻', platform: 'Windows', platforms: ['Windows'], release_kind: 'default' },
+            { id: 'r-demo', date: '2022-01-01', title: 'demo', release_kind: 'demo' },
             { id: 'r2', date: null, title: 'demo' }
           ],
           ratings: [{ source: 'vndb', score: 8.35, vote_count: 4321 }, { source: 'bangumi', score: 8.7, vote_count: 100 }],
@@ -122,7 +133,7 @@ plugin.activate(api).then(async () => {
   const meta = await registered.getGameMetadata({ type: 'id', value: '12345' })
   assert.strictEqual(meta.name, '樱之刻')
   assert.strictEqual(meta.originalName, 'サクラノ刻')
-  assert.strictEqual(meta.releaseDate, '2023-02-24')
+  assert.strictEqual(meta.releaseDate, '2023-03-01')
   assert.strictEqual(meta.description, '这是中文简介。')
   assert.deepStrictEqual(meta.developers, ['枕', 'ねこにゃん'])
   assert.deepStrictEqual(meta.publishers, ['发行商X'])
@@ -158,8 +169,8 @@ plugin.activate(api).then(async () => {
     throw new Error('unexpected url: ' + u)
   }
   const covers = await registered.getGameCovers({ type: 'id', value: '12345' })
-  assert.deepStrictEqual(covers, ['https://img.example/cv1.webp', 'https://img.example/cv2.webp'])
-  console.log('OK: getGameCovers reversed (last image first)')
+  assert.deepStrictEqual(covers, ['https://img.example/cv2.webp', 'https://img.example/cv1.webp'])
+  console.log('OK: getGameCovers prioritizes pinned cover')
 
   // 7. backgrounds
   global.fetch = async (url) => {
